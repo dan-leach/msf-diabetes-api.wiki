@@ -1,0 +1,13 @@
+All notable changes to the MSF Diabetes Calculator API codebase will be documented in this file.
+
+See also:
+
+- [Client changelog](https://github.com/dan-leach/msf-diabetes/wiki/Changelog)
+
+# Pre-release versions
+
+## [v0.0] - 2025-09-13 10:30
+
+### Added
+
+- Copy of [BSPED DKA Calculator](https://github.com/dan-leach/dka-calculator-api) api [v1.5](https://github.com/dan-leach/dka-calculator-api/commit/d6d9305c12b3f5fd362c50b49f8965bf70296264) codebase prior to MSF development
