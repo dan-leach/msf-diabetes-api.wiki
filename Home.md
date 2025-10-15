@@ -1,8 +1,10 @@
 # MSF Diabetes Calculator API
 
-A Express.js API calculating variables required for individualised versions of the **integrated care pathway for the management of children and young people under the age of 18 years with Diabetic Ketoacidosis** (2021) in line with [BSPED guidance](https://www.bsped.org.uk/clinical-resources/bsped-dka-guidelines/).
+A Express.js API calculating variables required for the management of paediatric diabetic ketoacidosis in line with MSF guidelines (2024). 
 
 This API is designed to be used with MSF Diabetes Calculator Client, see repository <https://github.com/dan-leach/msf-diabetes>.
+
+See updates to this repo in the [changelog](https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog).
 
 ## API
 
