@@ -6,7 +6,13 @@ See also:
 
 # Pre-release versions
 
-## [v0.0] - 2025-09-13 10:30
+## [v0.1] - 2025-10-15 11:00
+
+### Changed
+
+- Full API refactor for MSF context including reworked validation and variable calculations.
+
+## [v0.0] - 2025-09-13 10:30 (Fork from BSPED DKA Calculator API repo)
 
 ### Added
 
