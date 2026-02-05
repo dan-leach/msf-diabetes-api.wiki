@@ -70,60 +70,107 @@ Validation errors return HTTP 400 with [{ errors: [...] }].
 Response:
 (success: HTTP 200 JSON)
 
+
 - **auditID** string — unique episode/audit identifier generated for the episode.
 - **calculations** object:
- - **severity** object:
-  - **val** string | "standard" or "severe"
-  - **working** string
+  - **severity** object:
+    - **val** string | "standard" or "severe" | the DKA severity for the given inputs
+    - **working** string | HTML string describing how the val was determined (pH/bicarbonate/clinical indicators)
+   - **bolus** object:
+     - **volume** object:
+       - **val** number | calculated bolus volume in mL
+       - **limit** number | cap applied to bolus volume (from config)
+       - **isCapped** boolean | true if val was capped by limit
+       - **working** string | HTML explanation showing calculation and any overrides (e.g., GCS/no-bolus criteria)
+     - **duration** object:
+       - **val** number | bolus duration in minutes (shock vs no-shock)
+       - **working** string | explanation of selection
+     - **rate** object:
+       - **val** number | bolus infusion rate in mL/hour
+       - **working** string | calculation showing volume ÷ duration (hours)
+       - **drops** object | null or object (present when dropFactor provided):
+         - **val** number | drops per minute for bolus
+         - **working** string | calculation showing conversion to drops/min
+  - **deficit** object:
+    - **percentage** object:
+      - **val** number | deficit percentage selected based on severity (from config)
+      - **working** string | explanation linking severity → percentage
+    - **standardSpeedVolume** object:
+      - **val** number | deficit volume for standard-speed regime (mL)
+      - **limit** number | cap applied (from config)
+      - **isCapped** boolean | true if capped
+      - **working** string | calculation showing % × weight × 10
+    - **standardSpeedRate** object:
+      - **val** number | deficit replacement rate in mL/hour (standard)
+      - **working** string | deficit volume ÷ replacement duration
+    - **highSpeedVolume** object:
+      - **val** number | deficit volume for high-speed (severe) regime (mL)
+      - **limit** number | cap applied (from config)
+      - **isCapped** boolean | true if capped
+      - **working** string | calculation showing % × weight × 10
+    - **highSpeedRate** object:
+      - **val** number | deficit replacement rate in mL/hour (high-speed)
+      - **working** string | deficit volume ÷ replacement duration
+  - **maintenance** object:
+    - **volume** object:
+      - **val** number | daily maintenance fluid volume in mL
+      - **limit** number | cap applied (from config)
+      - **isCapped** boolean | true if capped
+      - **working** string | breakdown of 100/50/20 mL/kg tiers used to compute volume
+    - **rate** object:
+      - **val** number | maintenance rate in mL/hour (volume ÷ 24)
+      - **working** string | calculation
+  - **bagSpeeds** object:
+    - When severity = "standard":
+      - **standardSpeed** object:
+        - **val** number | combined deficit+maintenance rate (mL/hour)
+        - **working** string | shows deficit and maintenance working and the sum
+      - **standardSpeedDrops** object | null or object:
+        - **val** number | drops/minute for standard bag (if dropFactor provided)
+        - **working** string
+      - **halfStandardSpeed** object | null or object:
+        - **val** number | half of standardSpeed (mL/hour)
+        - **working** string
+      - **halfStandardSpeedDrops** object | null or object:
+        - **val** number | drops/minute for half-standard (if applicable)
+      - **hypoSpeed** object:
+        - **val** number | for hypoglycaemia management (uses severe deficit %)
+        - **working** string | notes difference vs standard
+    - When severity = "severe":
+      - **highSpeed** object:
+        - **val** number | combined deficit+maintenance rate for severe (mL/hour)
+        - **working** string
+      - **highSpeedDrops**, **halfHighSpeed**, **halfHighSpeedDrops** — analogous to the standard variants
+  - **insulinRate** object:
+    - **val** number | recommended IV insulin rate in Units/hour
+    - **limit** number | cap applied (age-dependent cap from config)
+    - **isCapped** boolean | true if capped
+    - **working** string | formula and calculation (Units/kg/hr × weight)
+  - **insulinDose** object:
+    - **val** number | recommended IM insulin dose (Units), rounded to nearest 0.5 and capped
+    - **limit** number | cap applied (age-dependent from config)
+    - **isCapped** boolean | true if capped
+    - **working** string | shows dose calculation, rounding and capping
+- **errors** array: array of strings | any calculation-level errors or warnings encountered (empty on success)
 
-- **bolus** object: [volume] object ([val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), possibly capped)
-[duration](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
-[rate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
-[drops](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object (if [dropFactor](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) provided)
-[deficit](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object:
-[percentage](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
-[standardSpeedVolume](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object (val, working, capped)
-[standardSpeedRate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
-[highSpeedVolume](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) and [highSpeedRate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (for severe/high-speed regimes)
-[maintenance](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object:
-[volume](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object (daily maintenance mL)
-[rate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object (mL/hour)
-[bagSpeeds](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object:
-for [standard](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) severity: [standardSpeed](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [standardSpeedDrops](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [halfStandardSpeed](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), etc.
-for [severe](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) severity: [highSpeed](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [highSpeedDrops](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [halfHighSpeed](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), etc.
-each contains [val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) and [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (and drop rates when applicable)
-[insulinRate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object ([val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), capped depending on age/weight)
-[insulinDose](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object ([val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), capped and rounded rules for IM dosing)
-[errors](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) array — empty on success; populated when calculation-level issues occur
 Error responses:
+Validation error: HTTP 400 with [{ errors: [...] }]
+Calculation/processing error: HTTP 400 or 500 with descriptive error 
 
-Validation error: HTTP 400 with [{ errors: [...] }](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (as returned by [express-validator](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) middleware).
-Calculation/processing error: HTTP 400 or 500 with descriptive error logged by [modules/handleError](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html).
 Important behaviour:
+After validation and calculation, sensitive variables are encrypted before insertion.
+A unique [auditID] is generated (see `modules/generateAuditID` and used to identify audit rows inserted by `modules/insertData`.
 
-After validation and calculation, sensitive patient variables are encrypted before insertion.
-A unique [auditID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) is generated (see [modules/generateAuditID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)) and used to identify audit rows inserted by modules/insertData.
-GET /decrypt
-Query parameter: [decryptID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (string)
-Used to trigger server-side decryption of stored data (module [modules/decrypt](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)). Returns JSON confirming the decrypt run (used for admin/maintenance).
-Catch-all
-Any undefined route returns HTTP 400 with "Incorrect API route".
-Testing
-The API is tested using the Postman collection / test data in [tests.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html). Import that file into Postman (File → Import) or use it as a collection to run the example requests against your running server or the hosted API.
-The calculate route is covered extensively in the collection (see entries referencing /calculate).
-Example: import steps
+### Implementation notes & files of interest
+Route and server setup: `/index.js`
+Validation rules: `/modules/validate.js`
+Clinical calculations: `/modules/calculateVariables.js`
+Database insertion: `/modules/insertData.js`
+Audit ID generation: `/modules/generateAuditID.js`
+Encryption/decryption: `/modules/encrypt.js`, `/modules/decrypt.js`
+Test collection: `/tests.json`
+Configuration and caps/thresholds: `/config.json`
 
-Open Postman → File → Import → choose repository [tests.json](http://_vscodecontentref_/89).
-Run the collection against https://dev-api.msf.dka-calculator.co.uk/ or your local server (adjust base URL if needed).
-Implementation notes & files of interest
-Route and server setup: [index.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Validation rules: [validate.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Clinical calculations: [calculateVariables.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Database insertion: [insertData.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Audit ID generation: [generateAuditID.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Encryption/decryption: [encrypt.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [decrypt.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Test collection: [tests.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Configuration and caps/thresholds: [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Changelog & licensing
-See the repository wiki changelog: [https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-License: See [LICENSE](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) in repository root.
+## Changelog & licensing
+See the repository wiki changelog: [https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog]
+License: See [LICENSE] in repository root.
