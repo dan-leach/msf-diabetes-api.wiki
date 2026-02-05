@@ -11,64 +11,68 @@ The API is served from https://api.msf.dka-calculator.co.uk/. The various functi
 
 The API is tested with each update. The testing schema can be found in tests.json. [Run tests via Postman here](https://universal-capsule-155462.postman.co/workspace/msf-diabetes~01f35b4c-5141-4295-8fbe-d4cf83998024/run/create?collection=14785026-08ba7399-4122-4cff-899a-fd48da0bf7b7&type=manual-run&tab=functional).
 
-Primary functions:
+### Primary functions:
 
-Validate incoming patient/episode data.
-Calculate treatment parameters (bolus, deficit, maintenance, bag speeds, insulin).
-Generate a unique [auditID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) for each episode.
-Encrypt and insert audit data into the database.
-Return calculations and [auditID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) to the client.
-The server exposes a small set of routes described below. Validation rules are implemented in [validate.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) and calculations in [calculateVariables.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html). See the test collection in [tests.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) for example requests.
+* Validate incoming patient/episode data.
+* Calculate treatment parameters (bolus, deficit, maintenance, bag speeds, insulin).
+* Generate a unique auditID for each episode.
+* Encrypt and insert audit data into the database.
+* Return calculations and auditID to the client.
+* The server exposes a small set of routes described below.
+* Validation rules are implemented in `modules/validate.js` and calculations in `/modules/calculateVariables.js`. See the test collection in `tests.json` for example requests.
 
-Routes
-GET /
-Redirect to the main client site. Returns an HTML response linking to the client URL (configured in [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)).
+### Routes
 
-GET /config
+#### GET /
+
+Redirect to the main client site. Returns an HTML response linking to the client URL (configured in `config.json`).
+
+#### GET /config
+
 Returns the server configuration as JSON (includes API version, lastUpdated, feature flags and client URLs).
 
-POST /calculate
-Primary endpoint. Validated request body (POST JSON) should contain patient and episode fields. Validation rules are enforced by [calculateRules](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) and [validateRequest](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (see [validate.js](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)).
+#### POST /calculate
 
-Request (validated fields)
+Primary endpoint. Validated request body (POST JSON) should contain patient and episode fields. Validation rules are enforced by `/modules/validate.js`.
 
-legalAgreement boolean | required — must be "true" (string boolean as validated)
-[episodeType](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) string | required — allowed: real, [test](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[patientSex](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) string | required — allowed: male, female
-[weight](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | required — range: 2 — 150 (kg)
-[patientAge](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | required — range: 0 — 19.01 (years)
-weightLimitOverride boolean | required
-use2SD boolean | required
-operationalCentre string | required
-project string | required
-Equipment availability booleans:
-bloodGasAvailable boolean
-bloodKetonesAvailable boolean
-syringePumpAvailable boolean
-infusionPumpAvailable boolean
-[dropFactor](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) number | required if infusionPumpAvailable is "false" — accepted values from [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (e.g. 60, 20)
-[glucoseUnit](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) string | required — allowed units per [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) (mg/dL, mmol/L)
-[glucose](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | required — validated against unit-specific ranges in [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-Ketones:
-[bloodKetones](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | optional (required if [urineKetones](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) not provided) — min in [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[urineKetones](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) integer | optional (required if [bloodKetones](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) not provided) — min in [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[diagnosticFeatures](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) boolean | required — must be "true" (clinical features required)
-[pH](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | optional — range as per [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[bicarbonate](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | optional — range as per [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[shockPresent](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) boolean | required
-[gcs](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) float | optional (validated if [shockPresent](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) is false) — range as per [config.json](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
-[respiratorySupport](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) boolean | optional (conditional)
-[appVersion](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object | required — object of string properties (client and api version metadata)
-clientUseragent string | required
+Request (validated fields):
+
+- **legalAgreement** boolean | required — must be "true"
+- **episodeType** string | required — allowed: ["real", "test"]
+- **patientSex** string | required — allowed: ["male", "female"]
+- **weight** float | required — range: 2 — 150 (kg)
+- **patientAge** float | required — range: 0 — 19.01 (years)
+- **weightLimitOverride** boolean | required
+- **use2SD** boolean | required
+- **operationalCentre** string | required
+- **project** string | required
+- **bloodGasAvailable** boolean | required
+- **bloodKetonesAvailable** boolean | required
+- **syringePumpAvailable** boolean | required
+- **infusionPumpAvailable** boolean | required
+- **dropFactor** number | required if infusionPumpAvailable is "false" — accepted values [60, 20]
+- **glucoseUnit** string | required - accepted values ["mg/dL", "mmol/L"]
+- **glucose** float | required — validated against unit-specific ranges in `config.json`
+- **bloodKetones** float | optional (required if `urineKetones` not provided) — min in `config.json`
+- **urineKetones** integer | optional (required if `bloodKetones` not provided) — min in `config.json`
+- **diagnosticFeatures** boolean | required — must be "true"
+- **pH** float | optional — range as per `config.json`
+- **bicarbonate** float | optional — range as per `config.json`
+- **shockPresent** boolean | required
+- **gcs** float | optional (validated if `shockPresent` is false) — range as per `config.json`
+- **respiratorySupport** boolean | optional (validated if `gcs` is not within severe range)
+- **appVersion** object | required — object of string properties (client and api version metadata)
+- **clientUseragent** string | required
+
 Notes:
+Validation errors return HTTP 400 with [{ errors: [...] }].
 
-Some fields used by the server (e.g. patientHash, patientPostcode, [clientDatetime](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)) may be accepted by the client but are not strictly validated in [calculateRules](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html); they may be used/stored for audit/IMD lookups.
-Validation errors return HTTP 400 with [{ errors: [...] }](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html).
-Response (success: HTTP 200 JSON)
+Response:
+(success: HTTP 200 JSON)
 
-[auditID](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) string — unique episode/audit identifier generated for the episode.
-[calculations](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object — produced by [calculateVariables](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) and contains:
-[severity](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object: [{ val: "standard"|"severe", working: "<html string explaining logic>" }](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
+- **auditID** string — unique episode/audit identifier generated for the episode.
+- **calculations** object — produced by `/modules/calculateVariables` and contains:
+-- **severity** object: [{ val: "standard"|"severe", working: "<html string explaining logic>" }](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html)
 [bolus](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object:
 [volume](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object ([val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), possibly capped)
 [duration](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
