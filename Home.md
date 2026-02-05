@@ -72,9 +72,9 @@ Response:
 
 - **auditID** string — unique episode/audit identifier generated for the episode.
 - **calculations** object:
-  - **severity** object:
-    - **val** string | "standard" or "severe"
-    - **working** string
+ - **severity** object:
+  - **val** string | "standard" or "severe"
+  - **working** string
 
 - **bolus** object: [volume] object ([val](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), [working](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html), possibly capped)
 [duration](vscode-file://vscode-app/c:/Users/danie/AppData/Local/Programs/Microsoft%20VS%20Code/resources/app/out/vs/code/electron-browser/workbench/workbench.html) object
