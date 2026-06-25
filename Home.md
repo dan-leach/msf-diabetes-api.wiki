@@ -1,6 +1,6 @@
 # MSF Diabetes API
 
-This API is designed to be used with the MSF Diabetes Calculator Client — see the client repository: [https://github.com/dan-leach/msf-diabetes].
+This API is designed to be used with the MSF Diabetes Calculator Client — see the client repository: https://github.com/dan-leach/msf-diabetes.
 
 See updates to this repo in the [changelog](https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog).
 
