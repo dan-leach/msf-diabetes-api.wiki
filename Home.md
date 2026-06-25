@@ -1,176 +1,242 @@
-# MSF Diabetes Calculator API
-
-An Express.js API calculating variables required for the management of paediatric diabetic ketoacidosis (DKA) in line with MSF guidance (2024). The API performs validation, runs clinical calculations, generates unique episode/audit IDs and stores encrypted audit data for each episode.
+# MSF Diabetes API
 
 This API is designed to be used with the MSF Diabetes Calculator Client — see the client repository: [https://github.com/dan-leach/msf-diabetes].
 
 See updates to this repo in the [changelog](https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog).
 
-## API
-The API is served from https://api.msf.dka-calculator.co.uk/. The various functions of the API include validating and performing calculations on the input variables, generating unique episode IDs, inserting audit variables into the SQL database and returning the calculations and episode IDs to the client.
+## 1. What this project does
 
-The API is tested with each update. The testing schema can be found in tests.json. [Run tests via Postman here](https://universal-capsule-155462.postman.co/workspace/msf-diabetes~01f35b4c-5141-4295-8fbe-d4cf83998024/run/create?collection=14785026-08ba7399-4122-4cff-899a-fd48da0bf7b7&type=manual-run&tab=functional).
+The MSF Diabetes API is the server-side component of the MSF Diabetes Calculator — a tool for clinicians in MSF field projects to calculate the fluid and insulin management parameters for a child presenting with diabetic ketoacidosis (DKA).
 
-### Primary functions:
+The API has two core responsibilities:
 
-* Validate incoming patient/episode data.
-* Calculate treatment parameters (bolus, deficit, maintenance, bag speeds, insulin).
-* Generate a unique auditID for each episode.
-* Encrypt and insert audit data into the database.
-* Return calculations and auditID to the client.
-* The server exposes a small set of routes described below.
-* Validation rules are implemented in `modules/validate.js` and calculations in `/modules/calculateVariables.js`. See the test collection in `tests.json` for example requests.
+1. **Calculate** — Accept validated patient data from the web client, apply the MSF 2024 paediatric DKA protocol, and return a structured set of clinical variables (bolus volumes, infusion rates, insulin doses) with step-by-step working for display to the clinician.
 
-### Routes
+2. **Audit** — Encrypt and store a record of every real episode (anonymised but recoverable) to support quality improvement, guideline compliance monitoring, and retrospective analysis.
 
-#### GET /
+Clinical decision-making remains entirely the responsibility of the treating clinician. The application is a calculation aid, not a medical device.
 
-Redirect to the main client site. Returns an HTML response linking to the client URL (configured in `config.json`).
+---
 
-#### GET /config
+## 2. System architecture
 
-Returns the server configuration as JSON (includes API version, lastUpdated, feature flags and client URLs).
+```
+┌─────────────────────────────────────────────────────┐
+│                  Client (browser / PWA)              │
+│           Vue 3 — msf.dka-calculator.co.uk          │
+└────────────────────┬────────────────────────────────┘
+                     │ HTTPS / JSON
+                     ▼
+┌─────────────────────────────────────────────────────┐
+│               MSF Diabetes API                       │
+│         Node.js / Express — port 3000               │
+│                                                      │
+│  Routes:                                             │
+│    GET  /config          ← config.json + env vars   │
+│    POST /calculate       ← main clinical endpoint   │
+│    GET  /decrypt         ← admin: decrypt records   │
+│                                                      │
+│  Modules:                                            │
+│    validate.js           input validation            │
+│    checkWeightWithinLimit.js  centile check         │
+│    calculateVariables.js      DKA calculations      │
+│    encrypt.js / decrypt.js    AES+RSA encryption    │
+│    generateAuditID.js         unique ID generation  │
+│    insertData.js              database write         │
+│    handleError.js             logging + alerts      │
+└─────────┬───────────────────────────┬───────────────┘
+          │ mysql2                    │ Nodemailer
+          ▼                          ▼
+   ┌─────────────┐           ┌──────────────┐
+   │   MySQL DB  │           │  SMTP server │
+   │ msfdiabetes │           │  (alerts)    │
+   └─────────────┘           └──────────────┘
+```
 
-#### POST /calculate
+The client can also operate entirely offline (no API call). In that case the calculation runs in the browser using a mirrored copy of `calculateVariables.js`, and the result is stored in `localStorage` for later sync.
 
-Primary endpoint. Validated request body (POST JSON) should contain patient and episode fields. Validation rules are enforced by `/modules/validate.js`.
+---
 
-Request (validated fields):
+## 3. Data flow — a real episode
 
-- **legalAgreement** boolean | required — must be "true"
-- **episodeType** string | required — allowed: ["real", "test"]
-- **patientSex** string | required — allowed: ["male", "female"]
-- **weight** float | required — range: 2 — 150 (kg)
-- **patientAge** float | required — range: 0 — 19.01 (years)
-- **weightLimitOverride** boolean | required
-- **use2SD** boolean | required
-- **operationalCentre** string | required
-- **project** string | required
-- **bloodGasAvailable** boolean | required
-- **bloodKetonesAvailable** boolean | required
-- **syringePumpAvailable** boolean | required
-- **infusionPumpAvailable** boolean | required
-- **dropFactor** number | required if infusionPumpAvailable is "false" — accepted values [60, 20]
-- **glucoseUnit** string | required - accepted values ["mg/dL", "mmol/L"]
-- **glucose** float | required — validated against unit-specific ranges in `config.json`
-- **bloodKetones** float | optional (required if `urineKetones` not provided) — min in `config.json`
-- **urineKetones** integer | optional (required if `bloodKetones` not provided) — min in `config.json`
-- **diagnosticFeatures** boolean | required — must be "true"
-- **pH** float | optional — range as per `config.json`
-- **bicarbonate** float | optional — range as per `config.json`
-- **shockPresent** boolean | required
-- **gcs** float | optional (validated if `shockPresent` is false) — range as per `config.json`
-- **respiratorySupport** boolean | optional (validated if `gcs` is not within severe range)
-- **appVersion** object | required — object of string properties (client and api version metadata)
-- **clientUseragent** string | required
+```
+1. Clinician completes form in browser
+2. Client sends POST /calculate with validated JSON
+3. API validates input (express-validator rules)
+4. API checks weight is within 2SD centile range
+5. API calls calculateVariables() → returns all clinical values
+6. API encrypts patient-identifiable fields (AES-256-GCM + RSA)
+7. API generates unique 6-character auditID
+8. API writes encrypted record to tbl_calculate
+9. API returns { auditID, calculations } to client
+10. Client displays results to clinician
+```
 
-Notes:
-Validation errors return HTTP 400 with [{ errors: [...] }].
+Patient-identifiable fields that are encrypted at step 6:
+`patientSex`, `weight`, `patientAge`, `glucose`, `glucoseUnit`, `bloodKetones`, `urineKetones`, `diagnosticFeatures`, `pH`, `bicarbonate`, `shockPresent`, `gcs`, `respiratorySupport`
 
-Response:
-(success: HTTP 200 JSON)
+Fields stored in plaintext (low-identifiability):
+`auditID`, `episodeType`, `appVersion`, `operationalCentre`, `project`, `clientUseragent`, `clientIP`, `legalAgreement`, `weightLimitOverride`, timestamps, equipment availability flags.
 
+---
 
-- **auditID** string — unique episode/audit identifier generated for the episode.
-- **calculations** object:
-  - **severity** object:
-    - **val** string | "standard" or "severe" | the DKA severity for the given inputs
-    - **working** string | HTML string describing how the val was determined (pH/bicarbonate/clinical indicators)
-   - **bolus** object:
-     - **volume** object:
-       - **val** number | calculated bolus volume in mL
-       - **limit** number | cap applied to bolus volume (from config)
-       - **isCapped** boolean | true if val was capped by limit
-       - **working** string | HTML explanation showing calculation and any overrides (e.g., GCS/no-bolus criteria)
-     - **duration** object:
-       - **val** number | bolus duration in minutes (shock vs no-shock)
-       - **working** string | explanation of selection
-     - **rate** object:
-       - **val** number | bolus infusion rate in mL/hour
-       - **working** string | calculation showing volume ÷ duration (hours)
-       - **drops** object | null or object (present when dropFactor provided):
-         - **val** number | drops per minute for bolus
-         - **working** string | calculation showing conversion to drops/min
-  - **deficit** object:
-    - **percentage** object:
-      - **val** number | deficit percentage selected based on severity (from config)
-      - **working** string | explanation linking severity → percentage
-    - **standardSpeedVolume** object:
-      - **val** number | deficit volume for standard-speed regime (mL)
-      - **limit** number | cap applied (from config)
-      - **isCapped** boolean | true if capped
-      - **working** string | calculation showing % × weight × 10
-    - **standardSpeedRate** object:
-      - **val** number | deficit replacement rate in mL/hour (standard)
-      - **working** string | deficit volume ÷ replacement duration
-    - **highSpeedVolume** object:
-      - **val** number | deficit volume for high-speed (severe) regime (mL)
-      - **limit** number | cap applied (from config)
-      - **isCapped** boolean | true if capped
-      - **working** string | calculation showing % × weight × 10
-    - **highSpeedRate** object:
-      - **val** number | deficit replacement rate in mL/hour (high-speed)
-      - **working** string | deficit volume ÷ replacement duration
-  - **maintenance** object:
-    - **volume** object:
-      - **val** number | daily maintenance fluid volume in mL
-      - **limit** number | cap applied (from config)
-      - **isCapped** boolean | true if capped
-      - **working** string | breakdown of 100/50/20 mL/kg tiers used to compute volume
-    - **rate** object:
-      - **val** number | maintenance rate in mL/hour (volume ÷ 24)
-      - **working** string | calculation
-  - **bagSpeeds** object:
-    - When severity = "standard":
-      - **standardSpeed** object:
-        - **val** number | combined deficit+maintenance rate (mL/hour)
-        - **working** string | shows deficit and maintenance working and the sum
-      - **standardSpeedDrops** object | null or object:
-        - **val** number | drops/minute for standard bag (if dropFactor provided)
-        - **working** string
-      - **halfStandardSpeed** object | null or object:
-        - **val** number | half of standardSpeed (mL/hour)
-        - **working** string
-      - **halfStandardSpeedDrops** object | null or object:
-        - **val** number | drops/minute for half-standard (if applicable)
-      - **hypoSpeed** object:
-        - **val** number | for hypoglycaemia management (uses severe deficit %)
-        - **working** string | notes difference vs standard
-    - When severity = "severe":
-      - **highSpeed** object:
-        - **val** number | combined deficit+maintenance rate for severe (mL/hour)
-        - **working** string
-      - **highSpeedDrops**, **halfHighSpeed**, **halfHighSpeedDrops** — analogous to the standard variants
-  - **insulinRate** object:
-    - **val** number | recommended IV insulin rate in Units/hour
-    - **limit** number | cap applied (age-dependent cap from config)
-    - **isCapped** boolean | true if capped
-    - **working** string | formula and calculation (Units/kg/hr × weight)
-  - **insulinDose** object:
-    - **val** number | recommended IM insulin dose (Units), rounded to nearest 0.5 and capped
-    - **limit** number | cap applied (age-dependent from config)
-    - **isCapped** boolean | true if capped
-    - **working** string | shows dose calculation, rounding and capping
-- **errors** array: array of strings | any calculation-level errors or warnings encountered (empty on success)
+## 4. Configuration management
 
-Error responses:
-Validation error: HTTP 400 with [{ errors: [...] }]
-Calculation/processing error: HTTP 400 or 500 with descriptive error 
+All clinical constants live in `config.json` in the repository root. This is the single source of truth for:
 
-Important behaviour:
-After validation and calculation, sensitive variables are encrypted before insertion.
-A unique [auditID] is generated (see `modules/generateAuditID` and used to identify audit rows inserted by `modules/insertData`.
+- Validation ranges (weight, age, glucose, pH, bicarbonate, GCS, ketones)
+- Severity thresholds and deficit percentages
+- Bolus dose and duration
+- Insulin age thresholds and dose/rate options
+- Weight caps and all other numerical caps
+- WHO/MSF 2SD centile tables (228 data points per sex)
+- Operational centres and project codes
+- Database table and user names
 
-### Implementation notes & files of interest
-Route and server setup: `/index.js`
-Validation rules: `/modules/validate.js`
-Clinical calculations: `/modules/calculateVariables.js`
-Database insertion: `/modules/insertData.js`
-Audit ID generation: `/modules/generateAuditID.js`
-Encryption/decryption: `/modules/encrypt.js`, `/modules/decrypt.js`
-Test collection: `/tests.json`
-Configuration and caps/thresholds: `/config.json`
+**Changes to clinical constants require a code review by a clinician and a developer**, not just a developer. The config file is versioned in Git and any change will be visible in the commit history.
 
-## Changelog & licensing
-See the repository wiki changelog: [https://github.com/dan-leach/msf-diabetes-api/wiki/Changelog]
-License: See [LICENSE] in repository root.
+The client fetches the config from `GET /config` at startup, so a server-side config change takes effect for all users on their next session without a client deployment.
+
+---
+
+## 5. Encryption and data governance
+
+### Encryption scheme
+
+A hybrid encryption model protects patient-identifiable data:
+
+- **AES-256-GCM** encrypts the patient data payload per-episode with a randomly generated key. GCM provides authenticated encryption — any tampering with the ciphertext is detectable on decryption.
+- **RSA-OAEP (SHA-256)** encrypts the AES key using the server's RSA public key. Only the holder of the corresponding RSA private key can recover the AES key and therefore the plaintext.
+
+The database stores: the RSA-wrapped AES key, the AES ciphertext, the initialisation vector (IV), and the GCM authentication tag. The AES key itself is never stored in plaintext.
+
+### Key management
+
+| Key | Location | Who has access |
+|---|---|---|
+| RSA public key | Environment variable `rsaPublicKey` (base64 PEM) | API server |
+| RSA private key | Environment variable `rsaPrivateKey` (base64 PEM) | API server + authorised admin |
+
+The private key must never appear in the codebase, logs, or configuration files. It should be treated with the same care as a signing certificate.
+
+### Decryption access
+
+The `/decrypt` endpoint provides a mechanism to recover plaintext patient data for authorised purposes (e.g. clinical audit, data export). The route is protected by a shared-secret header check: the caller must supply an `X-Decrypt-Key` header whose value matches the `decryptSecret` environment variable. If `decryptSecret` is not set on the server, the route is completely disabled. Additional restriction at the network layer (e.g. IP allowlist or VPN) is recommended as a second layer of defence.
+
+### Data minimisation
+
+The API stores the minimum data required for audit purposes. Equipment availability flags and episode metadata are stored in plaintext because they are not identifiable in isolation. Clinical values (weight, age, biochemistry) are encrypted. The client IP address is stored in plaintext for abuse monitoring purposes.
+
+### Retention
+
+No automated retention/deletion policy is currently implemented at the application layer. A data retention schedule should be agreed with the MSF data protection officer and implemented as a scheduled database job.
+
+---
+
+## 6. Audit IDs
+
+Each episode is assigned a 6-character audit ID drawn from a 31-character alphabet (digits 2–9 and uppercase letters, excluding characters that are visually ambiguous: 0/O, 1/I/L). This gives 31⁶ ≈ 887 million possible values.
+
+The ID is generated by the server (not the client) to guarantee uniqueness against the database. It is returned to the client and displayed to the clinician, who can quote it to the project team if they need to retrieve or discuss a specific episode.
+
+Offline episodes (calculated in the browser without API access) use a client-generated ID of the same format. When the episode is later synced to the API, the client-generated ID is preserved.
+
+---
+
+## 7. Versioning
+
+Three version strings are in use:
+
+| Variable | Meaning |
+|---|---|
+| `process.env.apiVersion` | API application version |
+| `process.env.clientVersion` | Client application version at time of request |
+| `process.env.lastUpdated` | Date of last deployment |
+
+These are injected at runtime via environment variables and returned by `GET /config`. They are also stamped on each episode record (`appVersion` column) to allow retrospective identification of which version of the calculation logic was used for any given episode — important if a guideline change or bug fix affects outputs.
+
+---
+
+## 8. Operational centres and projects
+
+Valid operational centres and their associated project codes are defined in `config.json` under `operationalCentres`. The client uses this list to populate form dropdowns. Adding or removing a project requires a config change and a server restart.
+
+The `operationalCentre` and `project` fields in episode records are stored in plaintext, which allows aggregate reporting by centre and project without decryption.
+
+---
+
+## 9. Testing
+
+`tests.json` is a Postman collection that provides integration test coverage for the `/config` and `/calculate` endpoints. It covers:
+
+- Mild, standard, and severe DKA scenarios
+- Blood gas present and absent
+- Different equipment availability combinations (infusion pump, syringe pump, drop factor)
+- Edge-case weight and age values
+
+Tests are run manually against the target environment. There is currently no CI/CD pipeline that runs the collection automatically. Automating this with Newman (Postman's CLI runner) and a CI system would reduce the risk of regressions.
+
+---
+
+## 10. Deployment
+
+The application is a standard Node.js process with no build step. Deployment consists of:
+
+1. Pulling the latest code to the server.
+2. Running `npm install` if `package.json` has changed.
+3. Ensuring all required environment variables are set.
+4. Restarting the Node process (e.g. via PM2 or systemd).
+
+The server listens on `process.env.PORT` (default `3000`) and is expected to sit behind a reverse proxy (Nginx) that handles TLS termination.
+
+### Environment separation
+
+| Environment | `underDevelopment` in config.json | Email alerts |
+|---|---|---|
+| Production | `false` | Enabled |
+| Development / staging | `true` | Suppressed |
+
+The `underDevelopment` flag also causes the client to target the development API URL rather than the production URL.
+
+---
+
+## 11. Known issues and technical debt
+
+All bugs and vulnerabilities identified in the initial code review have been resolved. The following optimisations remain open for future consideration:
+
+| Ref | Impact | Summary |
+|---|---|---|
+| O1 | HIGH | Per-request MySQL connections — a connection pool would reduce latency and DB load |
+| O2 | MEDIUM | `generateAuditID` uniqueness loop has no maximum retry guard |
+| O3 | LOW | `config.json` is loaded inconsistently across modules (top-level vs. inside function body) |
+| O4 | LOW | Clinical calculation logic is tightly coupled to HTML presentation strings, making unit testing harder |
+| O5 | LOW | `errors` array in `calculateVariables` is initialised but never populated — the check in `index.js` is therefore always false |
+
+---
+
+## 12. Relationship to the client repository
+
+| Concern | API repo | Client repo |
+|---|---|---|
+| Clinical calculations | Primary (server-side) | Mirror (offline fallback) |
+| Validation rules | Primary (source in `config.json`) | Derived (fetched from `/config`) |
+| Weight centile tables | Primary (in `config.json`) | Mirror (fetched from `/config`) |
+| Audit storage | ✓ | — |
+| Offline support | — | ✓ (localStorage + sync) |
+| PDF output | — | ✓ (pdfmake) |
+
+The calculation logic in `modules/calculateVariables.js` and the validation logic in `modules/validate.js` have counterparts in the client's `src/assets/offlineCalculator/` directory. **Any change to the clinical logic must be applied to both repositories and released together**, otherwise online and offline calculations may diverge.
+
+---
+
+## 13. Governance checklist for clinical changes
+
+Before merging any change that affects clinical outputs:
+
+- [ ] Change has been reviewed and approved by a clinician with relevant expertise
+- [ ] The affected `config.json` constants or `calculateVariables.js` logic have been updated in **both** the API and client repositories
+- [ ] The Postman test collection has been updated to cover the change
+- [ ] Tests have been run against the staging environment
+- [ ] `apiVersion` has been incremented
+- [ ] A changelog entry has been added to the GitHub wiki
+- [ ] The MSF clinical lead has been notified of the deployment date
