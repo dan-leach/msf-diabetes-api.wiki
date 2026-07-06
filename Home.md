@@ -22,33 +22,34 @@ Clinical decision-making remains entirely the responsibility of the treating cli
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│                  Client (browser / PWA)              │
-│           Vue 3 — msf.dka-calculator.co.uk          │
+│                  Client (browser / PWA)             │
+│                 Vue 3 — diabetes.msf.net            │
 └────────────────────┬────────────────────────────────┘
                      │ HTTPS / JSON
                      ▼
-┌─────────────────────────────────────────────────────┐
+┌──────────────────────────────────────────────────────┐
 │               MSF Diabetes API                       │
-│         Node.js / Express — port 3000               │
+│         Node.js / Express — port 3000                │
+|                api.diabetes.msf.net                  |
 │                                                      │
 │  Routes:                                             │
-│    GET  /config              ← config + env vars    │
+│    GET  /config              ← config + env vars     │
 │    POST /calculate           ← main clinical endpoint│
-│    POST /sync-offline-data   ← sync offline episode │
+│    POST /sync-offline-data   ← sync offline episode  │
 │    POST /feedback            ← submit feedback       │
 │    GET  /decrypt             ← admin: decrypt records│
 │                                                      │
 │  Modules:                                            │
 │    validate.js           input validation            │
-│    checkWeightWithinLimit.js  centile check         │
-│    calculateVariables.js      DKA calculations      │
-│    encrypt.js / decrypt.js    AES+RSA encryption    │
-│    generateAuditID.js         unique ID generation  │
+│    checkWeightWithinLimit.js  centile check          │
+│    calculateVariables.js      DKA calculations       │
+│    encrypt.js / decrypt.js    AES+RSA encryption     │
+│    generateAuditID.js         unique ID generation   │
 │    insertData.js              database write         │
-│    handleError.js             logging + alerts      │
-└─────────┬───────────────────────────┬───────────────┘
+│    handleError.js             logging + alerts       │
+└─────────┬───────────────────────────┬────────────────┘
           │ mysql2                    │ Nodemailer
-          ▼                          ▼
+          ▼                           ▼
    ┌─────────────┐           ┌──────────────┐
    │   MySQL DB  │           │  SMTP server │
    │ msfdiabetes │           │  (alerts)    │
